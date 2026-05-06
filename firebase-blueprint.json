@@ -1,0 +1,41 @@
+{
+  "entities": {
+    "Expense": {
+      "title": "Expense",
+      "description": "Represents an individual financial expense.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the expense." },
+        "date": { "type": "string", "format": "date", "description": "Date of the expense (YYYY-MM-DD)." },
+        "category": { "type": "string", "enum": ["Food", "Transport", "Bills", "Shopping", "Entertainment", "Health", "General"] },
+        "description": { "type": "string", "description": "A brief description of what the money was spent on." },
+        "amount": { "type": "number", "description": "The amount spent." },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "Mobile Money", "Card", "Bank Transfer"] },
+        "createdAt": { "type": "number", "description": "Timestamp of creation." },
+        "userId": { "type": "string", "description": "The ID of the user who owns this expense." }
+      },
+      "required": ["id", "date", "category", "description", "amount", "paymentMethod", "createdAt", "userId"]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Represents a user's monthly budget and savings goal.",
+      "type": "object",
+      "properties": {
+        "monthlyLimit": { "type": "number", "description": "The total amount the user wants to spend per month." },
+        "savingsGoal": { "type": "number", "description": "The amount the user wants to save per month." },
+        "updatedAt": { "type": "number", "description": "Last update timestamp." }
+      },
+      "required": ["monthlyLimit", "savingsGoal", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "A collection of expenses for a specific user."
+    },
+    "/users/{userId}/budget/config": {
+      "schema": "Budget",
+      "description": "The user's personal budget configuration document."
+    }
+  }
+}

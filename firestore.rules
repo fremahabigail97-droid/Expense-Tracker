@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidExpense(data) {
+      let allowedCategories = ['Food', 'Transport', 'Bills', 'Shopping', 'Entertainment', 'Health', 'General'];
+      let allowedMethods = ['Cash', 'Mobile Money', 'Card', 'Bank Transfer'];
+
+      return data.keys().hasAll(['id', 'date', 'category', 'description', 'amount', 'paymentMethod', 'createdAt', 'userId'])
+        && data.keys().size() == 8
+        && data.id is string && data.id.size() <= 128
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.category in allowedCategories
+        && data.description is string && data.description.size() <= 500
+        && data.amount is number && data.amount >= 0
+        && data.paymentMethod in allowedMethods
+        && data.createdAt is number
+        && data.userId == request.auth.uid;
+    }
+
+    function isValidBudget(data) {
+      return data.keys().hasAll(['monthlyLimit', 'savingsGoal', 'updatedAt'])
+        && data.keys().size() == 3
+        && data.monthlyLimit is number && data.monthlyLimit >= 0
+        && data.savingsGoal is number && data.savingsGoal >= 0
+        && data.updatedAt is number;
+    }
+
+    // --- Match Groups ---
+
+    match /users/{userId} {
+      // User profile doc (optional, but good for structural integrity)
+      allow read: if isOwner(userId);
+      
+      match /budget/config {
+        allow get: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidBudget(incoming());
+      }
+
+      match /expenses/{expenseId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) 
+          && isValidId(expenseId)
+          && isValidExpense(incoming());
+        allow update: if isOwner(userId)
+          && isValidExpense(incoming())
+          && incoming().id == existing().id
+          && (
+            // Action: Edit description/amount/category
+            incoming().diff(existing()).affectedKeys().hasAny(['description', 'amount', 'category', 'paymentMethod', 'date'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'amount', 'category', 'paymentMethod', 'date', 'createdAt'])
+          );
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}
